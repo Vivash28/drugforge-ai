@@ -1,0 +1,15 @@
+# Frontend
+frontend/node_modules/
+frontend/.next/
+frontend/.env.local
+
+# Backend
+backend/venv/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/*.db
+
+# OS / editor
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
