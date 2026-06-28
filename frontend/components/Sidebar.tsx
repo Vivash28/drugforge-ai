@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", code: "01" },
   { href: "/molecule-analyzer", label: "Molecule Analyzer", code: "02" },
-  { href: "/protein-explorer", label: "Protein Explorer", code: "03", disabled: true },
+  { href: "/protein-explorer", label: "Protein Explorer", code: "03" },
   { href: "/docking-workspace", label: "Docking Workspace", code: "04", disabled: true },
   { href: "/reports", label: "Reports", code: "05", disabled: true },
 ];
