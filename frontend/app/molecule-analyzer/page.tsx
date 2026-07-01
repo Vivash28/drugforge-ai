@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -25,6 +25,8 @@ type Analysis = {
   lipinski_pass: boolean;
   drug_likeness_score: number;
 };
+
+type ProteinOption = { id: number; name: string };
 
 // [label, value, ideal max, display max, unit]
 function buildTraces(a: Analysis): [string, number, number, number, string][] {
@@ -86,11 +88,53 @@ export default function MoleculeAnalyzerPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [proteins, setProteins] = useState<ProteinOption[]>([]);
+  const [ligandName, setLigandName] = useState("");
+  const [targetProteinId, setTargetProteinId] = useState<string>("");
+  const [saving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch(`${API_URL}/api/v1/proteins`)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data: ProteinOption[]) => setProteins(data))
+      .catch(() => setProteins([]));
+  }, []);
+
+  async function saveToLibrary() {
+    if (!result) return;
+    setSaving(true);
+    setSaveMessage(null);
+    try {
+      const res = await fetch(`${API_URL}/api/v1/ligands`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          smiles: result.smiles,
+          name: ligandName.trim() || "Untitled candidate",
+          protein_id: targetProteinId ? Number(targetProteinId) : null,
+        }),
+      });
+      if (!res.ok) {
+        const body = await res.json();
+        throw new Error(body.detail || "Save failed.");
+      }
+      setSaveMessage("Saved to Molecule Library.");
+      setLigandName("");
+    } catch (err) {
+      setSaveMessage(err instanceof Error ? err.message : "Save failed.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function runAnalysis(targetSmiles: string) {
     setLoading(true);
     setError(null);
     setResult(null);
     setSvg(null);
+    setSaveMessage(null);
+    setLigandName("");
     try {
       const [analysisRes, imageRes] = await Promise.all([
         fetch(`${API_URL}/api/v1/ligands/analyze`, {
@@ -244,6 +288,48 @@ export default function MoleculeAnalyzerPage() {
                 <div>
                   Heavy atoms: <span className="text-text">{result.heavy_atom_count}</span>
                 </div>
+              </div>
+
+              <div className="mt-5 border-t border-line pt-5">
+                <span className="mb-2 block font-mono text-xs uppercase tracking-wider text-muted">
+                  Save to library
+                </span>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <input
+                    value={ligandName}
+                    onChange={(e) => setLigandName(e.target.value)}
+                    placeholder="Candidate name"
+                    className="flex-1 rounded-md border border-line bg-surface2 px-3 py-2 text-sm text-text placeholder:text-muted/50 focus:border-signal focus:outline-none"
+                  />
+                  <select
+                    value={targetProteinId}
+                    onChange={(e) => setTargetProteinId(e.target.value)}
+                    className="rounded-md border border-line bg-surface2 px-3 py-2 text-sm text-text focus:border-signal focus:outline-none"
+                  >
+                    <option value="">No target (unassigned)</option>
+                    {proteins.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={saveToLibrary}
+                    disabled={saving}
+                    className="rounded-md border border-signal px-4 py-2 text-sm font-medium text-signal transition-colors hover:bg-signal hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {saving ? "Saving…" : "Save"}
+                  </button>
+                </div>
+                {saveMessage && (
+                  <p
+                    className={`mt-2 text-xs ${
+                      saveMessage.startsWith("Saved") ? "text-signal" : "text-danger"
+                    }`}
+                  >
+                    {saveMessage}
+                  </p>
+                )}
               </div>
             </>
           )}
