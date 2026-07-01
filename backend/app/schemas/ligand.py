@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 
@@ -19,3 +21,21 @@ class MoleculeAnalysis(BaseModel):
     lipinski_violations: int
     lipinski_pass: bool
     drug_likeness_score: int
+
+
+class SaveLigandRequest(BaseModel):
+    smiles: str = Field(..., examples=["CC(=O)OC1=CC=CC=C1C(=O)O"])
+    name: str = Field(..., examples=["Aspirin"])
+    protein_id: int | None = Field(
+        default=None, description="Optional target protein to link this candidate to."
+    )
+
+
+class LigandOut(MoleculeAnalysis):
+    id: int
+    name: str
+    protein_id: int | None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True

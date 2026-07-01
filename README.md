@@ -57,13 +57,14 @@ drugforge-ai/
 │       │   └── protein.py
 │       └── db/
 │           ├── database.py
-│           └── models.py
+│           └── models.py   (Protein + Ligand tables)
 ├── frontend/
 │   ├── app/
 │   │   ├── layout.tsx
 │   │   ├── page.tsx
 │   │   ├── molecule-analyzer/page.tsx
-│   │   └── protein-explorer/page.tsx
+│   │   ├── protein-explorer/page.tsx
+│   │   └── molecule-library/page.tsx
 │   └── components/
 │       ├── Sidebar.tsx
 │       └── ProteinViewer.tsx
@@ -274,11 +275,75 @@ All of these are also browsable and testable at http://localhost:8000/docs.
 
 ---
 
-## 8. What's next (Phase 3 preview)
+## 8. Phase 3: Molecule Library
 
-Phase 3 adds a proper **Molecule Library**: persisting ligand analyses (from
-Phase 1) into the same database, so you can build a saved set of candidates
-per protein target — the foundation the docking and ranking modules in
-Phase 4 will build on.
+Phase 3 turns the Molecule Analyzer from a one-off calculator into a real
+candidate-tracking tool:
 
-Let me know once Phase 2 is running and we'll move to Phase 3.
+- **Saved candidates** — a new `ligands` table in the same SQLite database.
+  Descriptors are computed once (via the same RDKit logic from Phase 1) and
+  stored, so the library stays fast and a saved result stays fixed even if
+  the scoring heuristic changes later.
+- **Target linking** — a saved ligand can optionally be linked to a protein
+  (`protein_id`), or left unassigned. This is the data model the Phase 4
+  docking/ranking engine will group candidates by.
+- **Molecule Library page** — a filterable table of everything you've
+  saved, grouped by target.
+
+### No new dependencies
+
+Phase 3 reuses everything installed in Phase 2 (`sqlalchemy`, `biopython`
+already cover it). Just restart `uvicorn` if it's running, and refresh the
+frontend.
+
+### Try it
+
+1. Go to **Molecule Analyzer**, run an analysis on something (e.g. Aspirin).
+2. Scroll to the new **Save to library** section under the results: give it
+   a name, optionally pick a target protein from the dropdown (populated
+   from whatever you've uploaded in Protein Explorer), and click **Save**.
+3. Go to **Molecule Library** in the sidebar — your saved candidate should
+   appear in the table, with its target shown if you linked one.
+4. Use the **Filter by target** dropdown to narrow the table to one
+   protein, "Unassigned", or "All".
+5. Save a couple more candidates (try the presets — Caffeine, Ibuprofen),
+   some linked to a target and some not, and confirm the filter counts
+   update correctly.
+6. Delete a row from the table (hover to reveal the ✕) and confirm it
+   disappears — and stays gone after a page refresh.
+
+### New API endpoints
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/api/v1/ligands` | Analyze + save a candidate (body: `smiles`, `name`, optional `protein_id`) |
+| `GET` | `/api/v1/ligands` | List saved candidates; optional `?protein_id=<id>` filter |
+| `GET` | `/api/v1/ligands/{id}` | Get one saved candidate |
+| `DELETE` | `/api/v1/ligands/{id}` | Delete a saved candidate |
+
+Note `/api/v1/ligands/analyze` (Phase 1) is unchanged and still stateless —
+it's what powers the live preview in the Analyzer before you decide to save.
+
+### New troubleshooting
+
+| Problem | Fix |
+|---|---|
+| Target dropdown in Molecule Analyzer is empty | You haven't uploaded any proteins yet — go to Protein Explorer first, or just save without a target |
+| Saved candidate doesn't show up under the target you picked | Make sure the backend didn't restart with a fresh `drugforge.db` in between — SQLite data lives in that one file |
+| "Target protein not found" error on save | The protein was deleted after you opened the Analyzer page — refresh to get an up-to-date target list |
+
+---
+
+## 9. What's next (Phase 4 preview)
+
+Phase 4 is the **Docking Workspace** and **Candidate Ranking Engine** —
+the heart of the original vision. This is also where the DiffDock decision
+from the very start of this build comes back into play. Before we get
+there, I'll need to know:
+
+- Do you have access to a GPU (local or cloud) to run real DiffDock
+  inference, or should Phase 4 use a CPU-friendly simplified docking score
+  to start (with DiffDock as a drop-in upgrade later)?
+
+Let me know once Phase 3 is running and we'll lock that in before building
+Phase 4.
