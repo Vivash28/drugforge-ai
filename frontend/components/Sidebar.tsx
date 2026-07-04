@@ -8,7 +8,7 @@ const NAV_ITEMS = [
   { href: "/molecule-analyzer", label: "Molecule Analyzer", code: "02" },
   { href: "/protein-explorer", label: "Protein Explorer", code: "03" },
   { href: "/molecule-library", label: "Molecule Library", code: "04" },
-  { href: "/docking-workspace", label: "Docking Workspace", code: "05", disabled: true },
+  { href: "/docking-workspace", label: "Docking Workspace", code: "05" },
   { href: "/reports", label: "Reports", code: "06", disabled: true },
 ];
 

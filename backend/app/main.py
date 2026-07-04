@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import ligands, proteins
+from app.api import ligands, proteins, docking
 from app.db.database import Base, engine
 
 # Create database tables on startup if they don't exist yet.
@@ -10,11 +10,9 @@ Base.metadata.create_all(bind=engine)
 app = FastAPI(
     title="DrugForge AI",
     description="AI-powered drug discovery and candidate evaluation platform",
-    version="0.2.0",
+    version="0.3.0",
 )
 
-# Allow the Next.js dev server to call this API.
-# In production, lock this down to your real frontend domain.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3000"],
@@ -25,6 +23,7 @@ app.add_middleware(
 
 app.include_router(ligands.router)
 app.include_router(proteins.router)
+app.include_router(docking.router)
 
 
 @app.get("/health")

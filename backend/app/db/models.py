@@ -1,16 +1,10 @@
 """
 ORM models.
 
-Protein: an uploaded structure. Metadata lives in the DB; the raw PDB file
-on disk under backend/storage/proteins/ (swap to S3 later without touching
-this model).
-
-Ligand: a saved candidate molecule. Descriptors are computed once at save
-time (via the RDKit service) and stored, rather than recomputed on every
-read -- so the library stays fast as it grows, and a saved analysis stays
-fixed even if the scoring heuristic changes later. A ligand can optionally
-be linked to a target protein (protein_id), which is what lets the
-Docking/Ranking modules in Phase 4 group "candidates for this target".
+Protein         – uploaded PDB structure.
+Ligand          – saved candidate molecule with RDKit descriptors.
+DockingExperiment – one docking run: a ligand docked against a protein,
+                    storing the full scoring breakdown and composite DrugScore.
 """
 
 from datetime import datetime, timezone
@@ -39,6 +33,7 @@ class Protein(Base):
     uploaded_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     ligands = relationship("Ligand", back_populates="protein", cascade="all, delete-orphan")
+    experiments = relationship("DockingExperiment", back_populates="protein", cascade="all, delete-orphan")
 
 
 class Ligand(Base):
@@ -65,3 +60,44 @@ class Ligand(Base):
     protein = relationship("Protein", back_populates="ligands")
 
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    experiments = relationship("DockingExperiment", back_populates="ligand", cascade="all, delete-orphan")
+
+
+class DockingExperiment(Base):
+    """
+    Stores the full result of one docking + ranking run.
+    A protein can have many experiments (batch docking multiple ligands).
+    """
+    __tablename__ = "docking_experiments"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    protein_id = Column(Integer, ForeignKey("proteins.id"), nullable=False)
+    ligand_id = Column(Integer, ForeignKey("ligands.id"), nullable=True)  # null = ad-hoc SMILES
+
+    ligand_name = Column(String, nullable=False)
+    smiles = Column(String, nullable=False)
+
+    # Docking component
+    dock_score = Column(Float, nullable=False)
+    mmff_energy = Column(Float, nullable=True)
+    buried_sasa_pct = Column(Float, nullable=False)
+    conformer_generated = Column(Boolean, nullable=False)
+    confidence = Column(String, nullable=False)
+    pose_comment = Column(String, nullable=False)
+
+    # Ranking components
+    toxicity_score = Column(Float, nullable=False)
+    bioavailability_score = Column(Float, nullable=False)
+    drug_likeness_score = Column(Float, nullable=False)
+    drug_score = Column(Float, nullable=False)      # composite 0-100
+    rank_label = Column(String, nullable=False)
+    toxicity_flags = Column(JSON, default=list)
+    bioavailability_flags = Column(JSON, default=list)
+
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    protein = relationship("Protein", back_populates="experiments")
+    ligand = relationship("Ligand", back_populates="experiments")
+
